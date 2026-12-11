@@ -18,6 +18,5 @@ TanomCheck is a mobile-friendly, single-page agricultural decision dashboard tha
 Resolves a user-entered municipality, barangay, or city name into latitude, longitude, and administrative region metadata with zero API key and full CORS support.
 
 - **Endpoint:** `https://geocoding-api.open-meteo.com/v1/search`
-- **Example Request URL:**
-  ```text
-  [https://geocoding-api.open-meteo.com/v1/search?name=Ipil&count=1&language=en&format=json](https://geocoding-api.open-meteo.com/v1/search?name=Ipil&count=1&language=en&format=json)
+  https://geocoding-api.open-meteo.com/v1/search?name=Ipil&count=1&language=en&format=json
+
