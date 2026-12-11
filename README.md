@@ -6,7 +6,7 @@
 TanomCheck is a mobile-friendly, single-page agricultural decision dashboard that combines location geocoding, multi-depth soil moisture telemetry, rainfall forecasts, and crop evapotranspiration (`ET₀`) into an actionable **Irrigate / Hold / Optimal Window** recommendation.
 
 ## Live Demo & Links
-- **Live Vercel App:** `https://tanomcheck.vercel.app` *(replace with your deployed URL)*
+- **Live Vercel App:**(https://tanom-check-weather.vercel.app)
 - **Results & Findings Report:** [`REPORT.md`](./REPORT.md)
 - **2–3 Min Video Demo:** *(add your YouTube / Loom / Google Drive link here)*
 
