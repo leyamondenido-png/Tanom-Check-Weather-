@@ -8,7 +8,9 @@ TanomCheck is a mobile-friendly, single-page agricultural decision dashboard tha
 ## Live Demo & Links
 - **Live Vercel App:**(https://tanom-check-weather.vercel.app)
 - **Results & Findings Report:** [`REPORT.md`](./REPORT.md)
-- **2–3 Min Video Demo:** *(add your YouTube / Loom / Google Drive link here)*
+- https://docs.google.com/document/d/1WayUTgbYWtwpHSVEOcNAsdbgXUJrq43G8hB2hFrsh0M/edit?usp=drivesdk
+- 
+- **2–3 Min Video Demo:** https://youtube.com/shorts/_dfBdNceJ2g?feature=shared
 
 ---
 
