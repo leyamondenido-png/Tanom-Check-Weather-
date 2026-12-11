@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TanomCheck — Soil Moisture, Rain &amp; Irrigation Advisor</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-stone-50 text-stone-800 min-h-screen flex flex-col">
+  <!-- Top Bar -->
+  <header class="bg-emerald-900 text-white px-4 py-5 shadow">
+    <div class="max-w-5xl mx-auto flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="text-2xl" aria-hidden="true">🌱</span>
+          <h1 class="text-2xl font-bold tracking-tight">TanomCheck</h1>
+        </div>
+        <p class="text-emerald-200 text-sm mt-0.5">
+          Should I irrigate or apply fertilizer today, or is rain coming?
+        </p>
+      </div>
+
+      <!-- Location Search & GPS -->
+      <div class="flex flex-wrap sm:flex-nowrap items-center gap-2">
+        <label for="cityInput" class="sr-only">Municipality or city</label>
+        <input
+          id="cityInput"
+          type="text"
+          value="Ipil"
+          placeholder="Search town or city..."
+          class="w-full sm:w-52 px-3 py-2 rounded-lg text-stone-900 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-300"
+        />
+        <button
+          id="searchBtn"
+          type="button"
+          class="bg-emerald-400 hover:bg-emerald-300 text-emerald-950 font-semibold px-4 py-2 rounded-lg text-sm transition cursor-pointer"
+        >
+          Check Field
+        </button>
+        <button
+          id="gpsBtn"
+          type="button"
+          title="Use current GPS coordinates"
+          aria-label="Use current GPS coordinates"
+          class="bg-emerald-800 hover:bg-emerald-700 border border-emerald-600 px-3 py-2 rounded-lg text-sm transition cursor-pointer"
+        >
+          📍 GPS
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-5xl w-full mx-auto px-4 py-6 space-y-6 flex-1">
+    <!-- Status & Forecast Window Bar -->
+    <section class="bg-white border border-stone-200 rounded-xl p-4 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div>
+        <p class="text-[11px] font-bold uppercase tracking-wider text-stone-400">Selected Field Area</p>
+        <h2 id="locationTitle" class="text-lg font-bold text-stone-900">Loading...</h2>
+        <p id="locationMeta" class="text-xs text-stone-500"></p>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <label for="horizonSelect" class="text-xs font-semibold text-stone-600">Window:</label>
+        <select
+          id="horizonSelect"
+          class="border border-stone-300 bg-stone-50 rounded-lg px-3 py-1.5 text-sm font-medium text-stone-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+        >
+          <option value="24">24 Hours</option>
+          <option value="48">48 Hours</option>
+          <option value="72" selected>72 Hours</option>
+        </select>
+      </div>
+    </section>
+
+    <!-- Error Banner (hidden unless error occurs) -->
+    <div id="errorBanner" class="hidden bg-rose-50 border border-rose-200 text-rose-800 px-4 py-3 rounded-xl text-sm font-medium"></div>
+
+    <!-- Decision Advisory + KPI Cards -->
+    <section id="advisoryCard" class="bg-white border border-stone-200 border-l-8 border-l-emerald-600 rounded-xl p-5 shadow-sm">
+      <div class="flex flex-col gap-1">
+        <div>
+          <span
+            id="advisoryBadge"
+            class="inline-block text-xs font-bold uppercase tracking-wide px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 mb-2"
+          >
+            Checking Conditions
+          </span>
+        </div>
+        <h3 id="advisoryHeadline" class="text-xl font-bold text-stone-900">Fetching weather and soil data...</h3>
+        <p id="advisoryReason" class="text-sm text-stone-600"></p>
+      </div>
+
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-5 pt-4 border-t border-stone-100">
+        <div class="bg-stone-50 border border-stone-100 rounded-lg p-3">
+          <p class="text-xs text-stone-500">Root Soil (3–9 cm)</p>
+          <p id="kpiRoot" class="text-xl font-bold text-emerald-700 mt-0.5">--</p>
+        </div>
+        <div class="bg-stone-50 border border-stone-100 rounded-lg p-3">
+          <p class="text-xs text-stone-500">Topsoil (0–1 cm)</p>
+          <p id="kpiSurface" class="text-xl font-bold text-teal-700 mt-0.5">--</p>
+        </div>
+        <div class="bg-stone-50 border border-stone-100 rounded-lg p-3">
+          <p class="text-xs text-stone-500">Rain in Window</p>
+          <p id="kpiRain" class="text-xl font-bold text-sky-700 mt-0.5">--</p>
+        </div>
+        <div class="bg-stone-50 border border-stone-100 rounded-lg p-3">
+          <p class="text-xs text-stone-500">7-Day Net Balance</p>
+          <p id="kpiBalance" class="text-xl font-bold text-amber-700 mt-0.5">--</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Chart 1: Full-Width Dual-Axis -->
+    <section class="bg-white border border-stone-200 rounded-xl p-4 sm:p-5 shadow-sm">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 mb-3">
+        <div>
+          <h3 class="font-bold text-stone-900 text-base">Chart 1: Hourly Rainfall vs. Root-Zone Soil Moisture</h3>
+          <p class="text-xs text-stone-500">Bar = hourly rain (mm) · Line = volumetric soil moisture at 3–9 cm (m³/m³)</p>
+        </div>
+      </div>
+      <div class="relative h-64 sm:h-72">
+        <canvas id="chartRainSoil"></canvas>
+      </div>
+    </section>
+
+    <!-- Charts 2 & 3 -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <section class="bg-white border border-stone-200 rounded-xl p-4 sm:p-5 shadow-sm">
+        <h3 class="font-bold text-stone-900 text-base">Chart 2: Surface vs. Root-Zone Moisture</h3>
+        <p class="text-xs text-stone-500 mb-3">Compares fast-drying 0–1 cm topsoil against 3–9 cm root depth</p>
+        <div class="relative h-64">
+          <canvas id="chartLayers"></canvas>
+        </div>
+      </section>
+
+      <section class="bg-white border border-stone-200 rounded-xl p-4 sm:p-5 shadow-sm">
+        <h3 class="font-bold text-stone-900 text-base">Chart 3: 7-Day Rain vs. Evapotranspiration (ET₀)</h3>
+        <p class="text-xs text-stone-500 mb-3">Daily incoming rainfall (mm) vs. FAO reference crop water loss (mm)</p>
+        <div class="relative h-64">
+          <canvas id="chartWaterBalance"></canvas>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-white border-t border-stone-200 px-4 py-4 text-center text-xs text-stone-500">
+    TanomCheck · Powered by keyless
+    <a href="https://open-meteo.com/en/docs/geocoding-api" target="_blank" rel="noopener" class="underline text-emerald-700">Open-Meteo Geocoding</a>
+    &amp;
+    <a href="https://open-meteo.com/en/docs" target="_blank" rel="noopener" class="underline text-emerald-700">Open-Meteo Forecast APIs</a>.
+  </footer>
+
+  <script>
+    const state = {
+      place: {
+        name: "Ipil, Zamboanga Sibugay, Philippines",
+        lat: 7.7844,
+        lon: 122.5872
+      },
+      charts: {}
+    };
+
+    const el = {
+      cityInput: document.getElementById("cityInput"),
+      searchBtn: document.getElementById("searchBtn"),
+      gpsBtn: document.getElementById("gpsBtn"),
+      horizonSelect: document.getElementById("horizonSelect"),
+      locationTitle: document.getElementById("locationTitle"),
+      locationMeta: document.getElementById("locationMeta"),
+      errorBanner: document.getElementById("errorBanner"),
+      advisoryCard: document.getElementById("advisoryCard"),
+      advisoryBadge: document.getElementById("advisoryBadge"),
+      advisoryHeadline: document.getElementById("advisoryHeadline"),
+      advisoryReason: document.getElementById("advisoryReason"),
+      kpiRoot: document.getElementById("kpiRoot"),
+      kpiSurface: document.getElementById("kpiSurface"),
+      kpiRain: document.getElementById("kpiRain"),
+      kpiBalance: document.getElementById("kpiBalance")
+    };
+
+    function showError(msg) {
+      el.errorBanner.textContent = msg;
+      el.errorBanner.classList.remove("hidden");
+    }
+
+    function clearError() {
+      el.errorBanner.textContent = "";
+      el.errorBanner.classList.add("hidden");
+    }
+
+    // API 1: Open-Meteo Geocoding API
+    async function resolveLocation(query) {
+      const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=1&language=en&format=json`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error("Geocoding service unavailable.");
+      const json = await res.json();
+      if (!json.results || json.results.length === 0) {
+        throw new Error(`No location found for "${query}". Try a nearby town or city.`);
+      }
+      const top = json.results[0];
+      return {
+        name: [top.name, top.admin1, top.country].filter(Boolean).join(", "),
+        lat: top.latitude,
+        lon: top.longitude
+      };
+    }
+
+    // API 2: Open-Meteo Weather & Soil Forecast API
+    async function fetchSoilAndWeather(lat, lon) {
+      const params = new URLSearchParams({
+        latitude: lat,
+        longitude: lon,
+        hourly: "precipitation,soil_moisture_0_to_1cm,soil_moisture_3_to_9cm",
+        daily: "precipitation_sum,et0_fao_evapotranspiration",
+        timezone: "auto",
+        forecast_days: "7"
+      });
+      const url = `https://api.open-meteo.com/v1/forecast?${params.toString()}`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error("Forecast API returned an error.");
+      return await res.json();
+    }
+
+    function formatHourLabel(isoString) {
+      const d = new Date(isoString);
+      const day = d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+      const hr = String(d.getHours()).padStart(2, "0");
+      return `${day} ${hr}:00`;
+    }
+
+    function formatDayLabel(isoDate) {
+      const d = new Date(`${isoDate}T00:00:00`);
+      return d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+    }
+
+    function updateAdvisory(rootMoisture, rainSum, netBalance7d, hours) {
+      if (rainSum >= 12) {
+        el.advisoryCard.className = "bg-white border border-stone-200 border-l-8 border-l-sky-600 rounded-xl p-5 shadow-sm";
+        el.advisoryBadge.className = "inline-block text-xs font-bold uppercase tracking-wide px-2.5 py-1 rounded-full bg-sky-100 text-sky-800 mb-2";
+        el.advisoryBadge.textContent = "Hold Irrigation & Fertilizer";
+        el.advisoryHeadline.textContent = `Rain incoming: ${rainSum.toFixed(1)} mm expected over the next ${hours}h`;
+        el.advisoryReason.textContent = "Avoid watering now and hold granular fertilizer so rain does not wash nutrients away.";
+      } else if (rootMoisture < 0.22 && rainSum < 4) {
+        el.advisoryCard.className = "bg-white border border-stone-200 border-l-8 border-l-amber-500 rounded-xl p-5 shadow-sm";
+        el.advisoryBadge.className = "inline-block text-xs font-bold uppercase tracking-wide px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 mb-2";
+        el.advisoryBadge.textContent = "Irrigate Today";
+        el.advisoryHeadline.textContent = `Root-zone moisture is low (${(rootMoisture * 100).toFixed(1)}%) with minimal rain forecast`;
+        el.advisoryReason.textContent = "Schedule irrigation soon to prevent moisture stress; 7-day net balance is " + `${netBalance7d >= 0 ? "+" : ""}${netBalance7d.toFixed(1)} mm.`;
+      } else {
+        el.advisoryCard.className = "bg-white border border-stone-200 border-l-8 border-l-emerald-600 rounded-xl p-5 shadow-sm";
+        el.advisoryBadge.className = "inline-block text-xs font-bold uppercase tracking-wide px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 mb-2";
+        el.advisoryBadge.textContent = "Good Field Window";
+        el.advisoryHeadline.textContent = "Soil moisture is steady without heavy washout rain";
+        el.advisoryReason.textContent = "Favorable window for split fertilizer application, weeding, or light maintenance.";
+      }
+    }
+
+    function resetChart(key) {
+      if (state.charts[key]) {
+        state.charts[key].destroy();
+        state.charts[key] = null;
+      }
+    }
+
+    function renderAll(place, apiData) {
+      const hours = Number(el.horizonSelect.value);
+      el.locationTitle.textContent = place.name;
+      el.locationMeta.textContent = `Lat ${place.lat.toFixed(4)}°, Lon ${place.lon.toFixed(4)}° · Timezone: ${apiData.timezone}`;
+
+      const sliceLabels = apiData.hourly.time.slice(0, hours).map(formatHourLabel);
+      const rainSlice = apiData.hourly.precipitation.slice(0, hours).map((v) => v ?? 0);
+      const surfaceSlice = apiData.hourly.soil_moisture_0_to_1cm.slice(0, hours).map((v) => v ?? 0);
+      const rootSlice = apiData.hourly.soil_moisture_3_to_9cm.slice(0, hours).map((v) => v ?? 0);
+
+      const rootCurrent = rootSlice[0] ?? 0;
+      const surfaceCurrent = surfaceSlice[0] ?? 0;
+      const rainTotal = rainSlice.reduce((sum, val) => sum + val, 0);
+
+      const dailyLabels = apiData.daily.time.map(formatDayLabel);
+      const dailyRain = apiData.daily.precipitation_sum.map((v) => v ?? 0);
+      const dailyEt0 = apiData.daily.et0_fao_evapotranspiration.map((v) => v ?? 0);
+      const netBalance7d =
+        dailyRain.reduce((a, b) => a + b, 0) - dailyEt0.reduce((a, b) => a + b, 0);
+
+      el.kpiRoot.textContent = `${(rootCurrent * 100).toFixed(1)}%`;
+      el.kpiSurface.textContent = `${(surfaceCurrent * 100).toFixed(1)}%`;
+      el.kpiRain.textContent = `${rainTotal.toFixed(1)} mm`;
+      el.kpiBalance.textContent = `${netBalance7d >= 0 ? "+" : ""}${netBalance7d.toFixed(1)} mm`;
+
+      updateAdvisory(rootCurrent, rainTotal, netBalance7d, hours);
+
+      // Chart 1: Hourly Rainfall vs Root Soil Moisture
+      resetChart("rainSoil");
+      state.charts.rainSoil = new Chart(document.getElementById("chartRainSoil"), {
+        type: "bar",
+        data: {
+          labels: sliceLabels,
+          datasets: [
+            {
+              type: "line",
+              label: "Root Soil 3–9 cm (m³/m³)",
+              data: rootSlice,
+              borderColor: "#059669",
+              backgroundColor: "rgba(5, 150, 105, 0.12)",
+              yAxisID: "ySoil",
+              tension: 0.3,
+              pointRadius: 1.5
+            },
+            {
+              type: "bar",
+              label: "Rainfall (mm)",
+              data: rainSlice,
+              backgroundColor: "rgba(2, 132, 199, 0.7)",
+              yAxisID: "yRain"
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: "index", intersect: false },
+          scales: {
+            x: { ticks: { maxTicksLimit: 8, font: { size: 10 } } },
+            ySoil: {
+              type: "linear",
+              position: "left",
+              min: 0,
+              max: 0.6,
+              title: { display: true, text: "Soil (m³/m³)" }
+            },
+            yRain: {
+              type: "linear",
+              position: "right",
+              min: 0,
+              grid: { drawOnChartArea: false },
+              title: { display: true, text: "Rain (mm)" }
+            }
+          }
+        }
+      });
+
+      // Chart 2: Surface vs Root-Zone Moisture Layers
+      resetChart("layers");
+      state.charts.layers = new Chart(document.getElementById("chartLayers"), {
+        type: "line",
+        data: {
+          labels: sliceLabels,
+          datasets: [
+            {
+              label: "Topsoil 0–1 cm (m³/m³)",
+              data: surfaceSlice,
+              borderColor: "#0d9488",
+              borderDash: [4, 4],
+              tension: 0.3,
+              pointRadius: 1
+            },
+            {
+              label: "Root Zone 3–9 cm (m³/m³)",
+              data: rootSlice,
+              borderColor: "#15803d",
+              backgroundColor: "rgba(21, 128, 61, 0.12)",
+              fill: true,
+              tension: 0.3,
+              pointRadius: 1
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: "index", intersect: false },
+          scales: {
+            x: { ticks: { maxTicksLimit: 6, font: { size: 10 } } },
+            y: { min: 0, max: 0.6, title: { display: true, text: "Moisture (m³/m³)" } }
+          }
+        }
+      });
+
+      // Chart 3: 7-Day Rainfall vs Evapotranspiration (ET0)
+      resetChart("balance");
+      state.charts.balance = new Chart(document.getElementById("chartWaterBalance"), {
+        type: "bar",
+        data: {
+          labels: dailyLabels,
+          datasets: [
+            {
+              label: "Daily Rain (mm)",
+              data: dailyRain,
+              backgroundColor: "#0284c7"
+            },
+            {
+              label: "Crop Water Loss ET₀ (mm)",
+              data: dailyEt0,
+              backgroundColor: "#f59e0b"
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: { ticks: { font: { size: 10 } } },
+            y: { beginAtZero: true, title: { display: true, text: "mm / day" } }
+          }
+        }
+      });
+    }
+
+    async function runCheck(searchText = null) {
+      clearError();
+      try {
+        if (searchText) {
+          state.place = await resolveLocation(searchText);
+        }
+        const weatherData = await fetchSoilAndWeather(state.place.lat, state.place.lon);
+        renderAll(state.place, weatherData);
+      } catch (err) {
+        showError(err.message || "Unable to load field data.");
+      }
+    }
+
+    el.searchBtn.addEventListener("click", () => {
+      const q = el.cityInput.value.trim();
+      if (q) runCheck(q);
+    });
+
+    el.cityInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        const q = el.cityInput.value.trim();
+        if (q) runCheck(q);
+      }
+    });
+
+    el.horizonSelect.addEventListener("change", () => runCheck(null));
+
+    el.gpsBtn.addEventListener("click", () => {
+      if (!navigator.geolocation) {
+        showError("Geolocation is not supported on this device/browser.");
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          state.place = {
+            name: "Current Field (GPS)",
+            lat: pos.coords.latitude,
+            lon: pos.coords.longitude
+          };
+          runCheck(null);
+        },
+        () => showError("Location permission denied or GPS unavailable.")
+      );
+    });
+
+    runCheck("Ipil");
+  </script>
+</body>
+</html>
